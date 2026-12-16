@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanCSV — Audit et nettoyage de fichiers CSV</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', 'monospace'],
+          },
+          colors: {
+            paper: '#F8F9FA',
+            subtle: '#F1F3F5',
+            ink: '#111827',
+            muted: '#4B5563',
+            line: '#D1D5DB',
+            accent: '#0F52BA',
+            accentHover: '#0A3D8F',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FFFFFF;
+      color: #111827;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .drop-active {
+      border-color: #0F52BA !important;
+      background-color: #EFF6FF !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-[14px] leading-normal">
+
+  <!-- En-tête compact façon outil technique -->
+  <header class="border-b border-line bg-paper">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a href="/" class="font-bold text-base text-ink tracking-tight">CleanCSV</a>
+        <span class="text-xs text-muted border-l border-line pl-3">
+          Normalisation contacts, doublons et contrôle DNS/MX
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="plan-badge" class="text-xs text-muted font-mono">
+          Gratuit (<span id="free-limit-label">50</span> lignes max)
+        </span>
+        <button id="open-pro-btn" type="button" class="text-xs font-medium px-2.5 py-1 rounded-sm border border-line bg-white hover:bg-subtle text-ink">
+          Débloquer l'illimité (19 €/mois)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Corps principal -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Bloc d'import direct sans hero marketing -->
+    <section class="border border-line rounded-sm bg-white">
+      <div class="px-4 py-2.5 bg-paper border-b border-line flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-sm font-semibold text-ink">1. Fichier source et options de traitement</h1>
+        <span class="text-xs text-muted">Traitement en mémoire vive · Aucun stockage serveur</span>
+      </div>
+
+      <div class="p-4 sm:p-5 space-y-4">
+        <!-- Zone de dépôt sobre -->
+        <div id="dropzone" class="border border-dashed border-gray-400 hover:border-accent rounded-sm bg-paper p-4 sm:p-5 cursor-pointer">
+          <input id="file-input" type="file" accept=".csv,.txt,text/csv" class="hidden" />
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="font-medium text-ink">
+                Glissez un fichier <code class="font-mono text-xs bg-white px-1 py-0.5 border border-line rounded-sm">.csv</code> ici ou cliquez pour le choisir
+              </p>
+              <p class="text-xs text-muted mt-1">
+                UTF-8, Windows-1252 ou Latin-1 · Séparateurs <code class="font-mono">;</code> <code class="font-mono">,</code> <code class="font-mono">Tab</code> <code class="font-mono">|</code> · 10 Mo max
+              </p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="browse-btn" type="button" class="px-3 py-1.5 rounded-sm bg-accent hover:bg-accentHover text-xs font-medium text-white">
+                Choisir un fichier…
+              </button>
+              <button id="sample-btn" type="button" class="px-3 py-1.5 rounded-sm bg-white hover:bg-subtle text-xs font-medium text-ink border border-line">
+                Tester avec l'exemple
+              </button>
+            </div>
+          </div>
+
+          <div id="current-file-bar" class="hidden mt-3 pt-2.5 border-t border-line flex items-center justify-between gap-2">
+            <p id="current-file-label" class="text-xs font-mono text-accent"></p>
+            <button id="reset-file-btn" type="button" class="text-xs text-muted hover:text-ink underline">Retirer le fichier</button>
+          </div>
+        </div>
+
+        <!-- Réglages en ligne compacte (pas de 4 cartes séparées) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 text-xs">
+          <div>
+            <label for="opt-dedupe" class="block font-medium text-ink mb-1">Doublons e-mail</label>
+            <select id="opt-dedupe" class="w-full bg-white border border-line rounded-sm px-2.5 py-1.5 text-ink focus:outline-none focus:border-accent">
+              <option value="mark">Conserver et marquer</option>
+              <option value="remove">Supprimer les doublons</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="opt-phone" class="block font-medium text-ink mb-1">Format téléphone</label>
+            <select id="opt-phone" class="w-full bg-white border border-line rounded-sm px-2.5 py-1.5 text-ink focus:outline-none focus:border-accent">
+              <option value="fr_national">National (06 12 34 56 78)</option>
+              <option value="e164">International (+33612345678)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="opt-delimiter" class="block font-medium text-ink mb-1">Séparateur d'export</label>
+            <select id="opt-delimiter" class="w-full bg-white border border-line rounded-sm px-2.5 py-1.5 text-ink focus:outline-none focus:border-accent">
+              <option value=";">Point-virgule (;) — Excel FR</option>
+              <option value=",">Virgule (,) — CRM / Import</option>
+            </select>
+          </div>
+
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input id="opt-check-mx" type="checkbox" checked class="rounded-sm border-gray-400 text-accent focus:ring-accent" />
+              <span class="font-medium text-ink">Vérifier les serveurs MX (DNS)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Chargement & erreurs -->
+        <div id="loading-bar" class="hidden flex items-center gap-2 py-1 text-xs font-mono text-muted">
+          <svg class="animate-spin h-3.5 w-3.5 text-accent" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span>Analyse du CSV et interrogation DNS/MX en cours…</span>
+        </div>
+
+        <div id="error-box" class="hidden p-3 rounded-sm bg-red-50 border border-red-300 text-red-800 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Note d'usage courte avant import (remplace les 3 colonnes marketing) -->
+    <p id="usage-hint" class="text-xs text-muted">
+      Colonnes reconnues automatiquement : nom complet (ou prénom/nom séparés), e-mail, téléphone, ville, entreprise et montant. Les fautes de frappe fréquentes (<code class="font-mono text-ink">gmial.com</code>, <code class="font-mono text-ink">hotnail.com</code>) sont signalées avec une correction proposée.
+    </p>
+
+    <!-- Section Résultats -->
+    <section id="results-section" class="hidden space-y-5">
+
+      <!-- Alerte limite gratuite -->
+      <div id="truncation-banner" class="hidden p-3 rounded-sm border border-amber-400 bg-amber-50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+        <div class="text-amber-950">
+          <strong>Aperçu limité :</strong> seules les <span id="trunc-limit" class="font-mono font-semibold">50</span> premières lignes sur <span id="trunc-total" class="font-mono font-semibold">0</span> ont été analysées.
+        </div>
+        <button id="trunc-upgrade-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-sm bg-amber-900 hover:bg-amber-800 text-white font-medium">
+          Traiter tout le fichier
+        </button>
+      </div>
+
+      <!-- Tableau de synthèse chiffrée -->
+      <div class="border border-line rounded-sm bg-white overflow-hidden">
+        <div class="px-4 py-2 bg-paper border-b border-line flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-ink">2. Résumé de l'audit</h2>
+          <span id="tech-meta-info" class="text-xs font-mono text-muted"></span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-line">
+          <div class="p-3.5">
+            <p class="text-xs text-muted">Taux exploitable</p>
+            <p id="kpi-score" class="text-lg font-bold font-mono tabular-nums text-ink mt-0.5">0 %</p>
+            <div class="w-full bg-gray-200 h-1 mt-1.5">
+              <div id="kpi-score-bar" class="bg-ink h-full" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="p-3.5">
+            <p class="text-xs text-muted">Exploitables</p>
+            <p id="kpi-exploitable" class="text-lg font-bold font-mono tabular-nums text-emerald-700 mt-0.5">0</p>
+            <p id="kpi-total-sub" class="text-[11px] text-muted mt-0.5">sur 0 lignes</p>
+          </div>
+
+          <div class="p-3.5">
+            <p class="text-xs text-muted">Doublons</p>
+            <p id="kpi-duplicates" class="text-lg font-bold font-mono tabular-nums text-amber-700 mt-0.5">0</p>
+            <p class="text-[11px] text-muted mt-0.5">adresses répétées</p>
+          </div>
+
+          <div class="p-3.5">
+            <p class="text-xs text-muted">E-mails invalides</p>
+            <p id="kpi-invalid-emails" class="text-lg font-bold font-mono tabular-nums text-red-700 mt-0.5">0</p>
+            <p id="kpi-typos-sub" class="text-[11px] text-muted mt-0.5">0 fautes détectées</p>
+          </div>
+
+          <div class="p-3.5">
+            <p class="text-xs text-muted">Tél. corrigés</p>
+            <p id="kpi-phones" class="text-lg font-bold font-mono tabular-nums text-ink mt-0.5">0</p>
+            <p class="text-[11px] text-muted mt-0.5">remis au format</p>
+          </div>
+
+          <div class="p-3.5">
+            <p class="text-xs text-muted">CA exploitable</p>
+            <p id="kpi-revenue" class="text-lg font-bold font-mono tabular-nums text-ink mt-0.5">0 €</p>
+            <p id="kpi-revenue-risk" class="text-[11px] text-red-700 mt-0.5">0 € en erreur</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barre d'actions & filtres -->
+      <div class="border border-line rounded-sm bg-white overflow-hidden">
+        <div class="px-4 py-2.5 bg-paper border-b border-line flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1">
+            <button data-filter="all" class="filter-tab px-2.5 py-1 text-xs font-semibold border-b-2 border-ink text-ink">
+              Toutes (<span id="count-all" class="font-mono">0</span>)
+            </button>
+            <button data-filter="exploitable" class="filter-tab px-2.5 py-1 text-xs font-medium border-b-2 border-transparent text-muted hover:text-ink">
+              Exploitables (<span id="count-exploitable" class="font-mono">0</span>)
+            </button>
+            <button data-filter="duplicates" class="filter-tab px-2.5 py-1 text-xs font-medium border-b-2 border-transparent text-muted hover:text-ink">
+              Doublons (<span id="count-duplicates" class="font-mono">0</span>)
+            </button>
+            <button data-filter="issues" class="filter-tab px-2.5 py-1 text-xs font-medium border-b-2 border-transparent text-muted hover:text-ink">
+              À corriger (<span id="count-issues" class="font-mono">0</span>)
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="search-input" type="text" placeholder="Rechercher…" class="bg-white border border-line rounded-sm px-2.5 py-1 text-xs text-ink placeholder-gray-400 focus:outline-none focus:border-accent" />
+            <button id="fix-typos-btn" type="button" class="hidden px-2.5 py-1 rounded-sm bg-amber-100 hover:bg-amber-200 border border-amber-400 text-xs font-medium text-amber-950">
+              Corriger les domaines (<span id="fix-typos-count" class="font-mono">0</span>)
+            </button>
+            <button id="download-all-btn" type="button" class="px-2.5 py-1 rounded-sm bg-white hover:bg-subtle border border-line text-xs font-medium text-ink">
+              Télécharger tout (.csv)
+            </button>
+            <button id="download-clean-btn" type="button" class="px-2.5 py-1 rounded-sm bg-ink hover:bg-gray-800 text-xs font-medium text-white">
+              Exporter les exploitables (.csv)
+            </button>
+            <button id="download-json-btn" type="button" class="px-2 py-1 rounded-sm bg-white hover:bg-subtle border border-line text-xs font-mono text-muted hover:text-ink">
+              .json
+            </button>
+          </div>
+        </div>
+
+        <!-- Tableau des lignes -->
+        <div class="overflow-x-auto max-h-[540px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="table-head" class="bg-subtle text-ink font-semibold sticky top-0 z-10 border-b border-line"></thead>
+            <tbody id="table-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-2 bg-paper border-t border-line text-xs text-muted flex items-center justify-between font-mono">
+          <span id="visible-rows-info">0 ligne affichée</span>
+          <span>Sortie : UTF-8 avec BOM</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pied de page minimal -->
+  <footer class="border-t border-line bg-paper py-3 mt-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+      <span>CleanCSV — Outil de nettoyage CSV</span>
+      <a href="/docs" class="hover:text-ink underline">Documentation API</a>
+    </div>
+  </footer>
+
+  <!-- Fenêtre Licence -->
+  <div id="pro-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+    <div class="bg-white border border-line rounded-sm max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-line pb-2.5">
+        <h2 class="text-sm font-bold text-ink">Lever la limite des 50 lignes</h2>
+        <button id="close-pro-btn" type="button" class="text-muted hover:text-ink text-base leading-none px-1">&times;</button>
+      </div>
+
+      <p class="text-xs text-muted leading-relaxed">
+        Sans clé de licence, l'analyse s'arrête aux 50 premières lignes du fichier. Une clé active permet de traiter l'intégralité du CSV (jusqu'à 10 Mo).
+      </p>
+
+      <div class="space-y-1.5">
+        <a id="checkout-link" href="#" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-2 rounded-sm bg-accent hover:bg-accentHover text-white font-medium text-xs">
+          Obtenir une licence (19 € / mois)
+        </a>
+        <p id="checkout-hint" class="text-[11px] text-muted hidden">
+          Configurez <code class="font-mono text-ink">LEMONSQUEEZY_CHECKOUT_URL</code> dans <code class="font-mono text-ink">.env</code> pour activer ce lien.
+        </p>
+      </div>
+
+      <div class="pt-3 border-t border-line space-y-2">
+        <label for="license-input" class="block text-xs font-medium text-ink">Saisir une clé de licence</label>
+        <div class="flex gap-2">
+          <input id="license-input" type="text" placeholder="DEMO-PRO-2026" class="flex-1 bg-paper border border-line rounded-sm px-2.5 py-1.5 text-xs font-mono text-ink focus:outline-none focus:border-accent" />
+          <button id="activate-license-btn" type="button" class="px-3 py-1.5 rounded-sm bg-ink hover:bg-gray-800 text-xs font-medium text-white">
+            Activer
+          </button>
+        </div>
+        <p id="license-feedback" class="text-xs hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>
