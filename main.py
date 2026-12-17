@@ -13,10 +13,10 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from app.cleaner import FREE_ROW_LIMIT, HAS_DNSPYTHON, process_csv_bytes
+from cleaner import FREE_ROW_LIMIT, HAS_DNSPYTHON, process_csv_bytes
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR = BASE_DIR
 SAMPLES_DIR = BASE_DIR / "samples"
 ENV_FILE = BASE_DIR / ".env"
 
