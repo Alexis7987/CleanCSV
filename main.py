@@ -15,9 +15,7 @@ from pydantic import BaseModel
 
 from cleaner import FREE_ROW_LIMIT, HAS_DNSPYTHON, process_csv_bytes
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-STATIC_DIR = BASE_DIR
-SAMPLES_DIR = BASE_DIR / "samples"
+BASE_DIR = Path(__file__).resolve().parent
 ENV_FILE = BASE_DIR / ".env"
 
 
@@ -54,8 +52,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+# Sert le dossier static/ s'il existe, sinon expose uniquement app.js (sans exposer le code Python)
+if (BASE_DIR / "static" / "app.js").exists():
+    app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+else:
+    @app.get("/static/app.js", include_in_schema=False)
+    async def serve_app_js():
+        js_path = BASE_DIR / "app.js"
+        if not js_path.exists():
+            raise HTTPException(status_code=404, detail="Fichier app.js introuvable.")
+        return FileResponse(
+            str(js_path),
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-store"},
+        )
 
 
 def check_license_valid(license_key: Optional[str]) -> bool:
@@ -99,7 +109,9 @@ class LicenseRequest(BaseModel):
 
 @app.get("/", include_in_schema=False)
 async def serve_home():
-    index_path = STATIC_DIR / "index.html"
+    index_path = BASE_DIR / "static" / "index.html"
+    if not index_path.exists():
+        index_path = BASE_DIR / "index.html"
     if not index_path.exists():
         raise HTTPException(status_code=404, detail="Interface introuvable.")
     return FileResponse(str(index_path), headers={"Cache-Control": "no-store"})
@@ -117,7 +129,9 @@ async def health_check():
 
 @app.get("/api/sample-csv")
 async def get_sample_csv():
-    sample_path = SAMPLES_DIR / "clients_bruts_test.csv"
+    sample_path = BASE_DIR / "samples" / "clients_bruts_test.csv"
+    if not sample_path.exists():
+        sample_path = BASE_DIR / "clients_bruts_test.csv"
     if not sample_path.exists():
         raise HTTPException(status_code=404, detail="Fichier d'exemple introuvable.")
     content = sample_path.read_text(encoding="utf-8")
